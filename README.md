@@ -98,6 +98,11 @@ testenv/destroy.sh              # alles wieder löschen
 
 Die Testserver nutzen ausschließlich Wegwerf-Zugangsdaten (`secret`) und Wegwerf-Zertifikate.
 
+## Spenden
+
+Gefällt dir die App? Über eine Spende freue ich mich:
+[PayPal-Spende](https://www.paypal.com/donate/?hosted_button_id=TBM9JUQ63CV58)
+
 ## Lizenz
 
 MIT, siehe [LICENSE](LICENSE).
