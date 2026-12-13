@@ -1,0 +1,54 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.9.3
+
+      # Fehlende SDK-Teile (compileSdk 37.1) laedt der Android-Gradle-Plugin selbst nach.
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Unit tests
+        run: gradle --console=plain :core:test :app:testDebugUnitTest
+
+      # Optional: eigener Signaturschluessel aus den Repository-Secrets
+      # KEYSTORE_BASE64 (PKCS12-Datei, base64) und KEYSTORE_PASSWORD, Alias "bareos".
+      - name: Prepare signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            mkdir -p keystore
+            echo "$KEYSTORE_BASE64" | base64 -d > keystore/release.p12
+            printf %s "$KEYSTORE_PASSWORD" > keystore/password.txt
+            echo "Release wird mit eigenem Schluessel signiert."
+          else
+            echo "Kein Schluessel hinterlegt: Release bleibt unsigniert."
+          fi
+
+      - name: Build APKs
+        run: gradle --console=plain :app:assembleDebug :app:assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bareos-android-apk
+          path: app/build/outputs/apk/**/*.apk
+          if-no-files-found: error

@@ -100,4 +100,4 @@ Die Testserver nutzen ausschließlich Wegwerf-Zugangsdaten (`secret`) und Wegwer
 
 ## Lizenz
 
-Noch keine Lizenz festgelegt. Bis dahin gilt: alle Rechte beim Autor.
+MIT, siehe [LICENSE](LICENSE).
