@@ -3,14 +3,29 @@ name: Build APK
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: write   # noetig, damit ein Release angelegt werden darf
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      # Ein Release (Tag v...) braucht den Signaturschluessel und die passende Version.
+      - name: Check release tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] || { echo "::error::Secrets KEYSTORE_BASE64 und KEYSTORE_PASSWORD fehlen"; exit 1; }
+          version=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          [ "${GITHUB_REF_NAME}" = "v$version" ] || { echo "::error::Tag ${GITHUB_REF_NAME} passt nicht zu versionName $version"; exit 1; }
 
       - uses: actions/setup-java@v4
         with:
@@ -47,8 +62,22 @@ jobs:
       - name: Build APKs
         run: gradle --console=plain :app:assembleDebug :app:assembleRelease
 
+      - name: Verify signature of release APK
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -E "Signer #1 certificate (DN|SHA-256)"
+          cp app/build/outputs/apk/release/app-release.apk "bareos-android-${GITHUB_REF_NAME}.apk"
+
       - uses: actions/upload-artifact@v4
         with:
           name: bareos-android-apk
           path: app/build/outputs/apk/**/*.apk
           if-no-files-found: error
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: bareos-android-${{ github.ref_name }}.apk
+          generate_release_notes: true
