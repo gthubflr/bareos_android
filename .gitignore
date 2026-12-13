@@ -1,0 +1,10 @@
+keystore/
+build/
+.gradle/
+local.properties
+dist/
+.superpowers/
+.cache/
+.tools/
+gh_token.txt
+*.token
