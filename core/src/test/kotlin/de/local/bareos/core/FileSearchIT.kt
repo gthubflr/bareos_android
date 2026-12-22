@@ -36,4 +36,12 @@ class FileSearchIT {
         val c = api.filesetConfig(names.first { it == "SelfTest" })
         assertTrue(c.includedPaths.isNotEmpty(), c.raw)
     }
+
+    @Test fun latestFullPerFileset(): Unit = runBlocking {
+        if (itVersion == null) return@runBlocking println("uebersprungen")
+        val jobs = RestoreApi(itSession()).latestFullByFileset("TestData")
+        assertEquals(1, jobs.size)
+        assertEquals("F", jobs.single().level)
+        assertTrue(RestoreApi(itSession()).latestFullByFileset("gibt-es-nicht").isEmpty())
+    }
 }

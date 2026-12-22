@@ -18,6 +18,20 @@ class RestoreApi(private val session: DirectorSession) {
         session.query("llist backups client=${quote(client)}").list("backups")
             .map { it.toJob() }.sortedByDescending { it.id }
 
+    /** Je Client das neueste Full-Backup mit diesem FileSet (nur lesend, aus dem Katalog). */
+    suspend fun latestFullByFileset(fileset: String): List<Job> {
+        val result = ArrayList<Job>()
+        for (client in session.query(".clients").names("clients")) {
+            val jobs = try {
+                session.query("llist backups client=${quote(client)} fileset=${quote(fileset)} level=Full").list("backups").map { it.toJob() }
+            } catch (e: BareosError.CommandFailed) {
+                emptyList()
+            }
+            jobs.filter { it.status in "TW" && it.files > 0 }.maxByOrNull { it.id }?.let { result += it }
+        }
+        return result
+    }
+
     /** Auf welchen Storages die Daten eines Jobs liegen (ueber seine Volumes). */
     suspend fun storagesByJob(): Map<Long, Set<String>> {
         val volumes = session.query("list volumes")

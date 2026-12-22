@@ -73,6 +73,9 @@ verweist auf die Jobliste. Ein Netzwechsel beendet laufende Befehle sofort.
 - Aktivieren/Deaktivieren gilt, wie in `bconsole`, nur bis zum Neuladen der Director-Konfiguration.
 - Die Jobliste lädt alle Treffer des Zeitraums auf einmal (Bareos 23 kennt dafür kein Paging); bei sehr
   langer Historie dauert das.
+- FileSet-Einträge mit Listendatei (`File = "</pfad"`) oder Programm (`|befehl`) kennzeichnet die App. Ihren Inhalt kann sie nicht
+  anzeigen: Die Datei liegt auf dem Director-Server oder dem Client, die Konsole kann sie nicht lesen. Stattdessen zeigt der Knopf
+  „Zuletzt gesichert (Katalog)“ den Ordnerbaum des neuesten Full-Backups mit diesem FileSet (Stand des letzten Laufs).
 - Die Dateisuche findet nur Dateien, die ein Job selbst gesichert hat; bei Inkrementen also nur die geänderten.
 - Der Storage-Filter im Restore blendet Backups ohne eigene Daten aus (sie liegen auf keinem Volume).
 - Meldungen des Directors bleiben englisch. Keine App-Sperre, kein Screenshot-Schutz.

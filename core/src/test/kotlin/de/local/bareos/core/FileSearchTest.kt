@@ -61,4 +61,31 @@ FileSet {
         assertEquals(listOf("/proc"), c.excludedPaths.map { it.value })
         assertEquals(listOf("Signature = \"XXH128\"", "Wildcard = \"*.tmp\"", "Exclude = yes"), c.includes[0].options[0].settings)
     }
+
+    @Test fun detectsIncludeLists() {
+        assertEquals(ListFile(false, "/etc/bareos/liste.conf"), FilesetEntry("File", "</etc/bareos/liste.conf").listFile)
+        assertEquals(ListFile(true, "/etc/liste"), FilesetEntry("File", "\\\\</etc/liste").listFile)
+        assertEquals(ListFile(true, "/etc/liste"), FilesetEntry("File", "\\</etc/liste").listFile)
+        assertNull(FilesetEntry("File", "/etc").listFile)
+        assertNull(FilesetEntry("Plugin", "<x").listFile)
+    }
+
+    @Test fun readsEscapedShowOutput() {
+        val c = parseFileset("""
+FileSet {
+  Name = "X"
+  Include {
+    File = "\</etc/bareos/liste.txt"
+    File = "\\\</etc/client-liste.txt"
+    File = "|echo /etc"
+    File = "/srv"
+  }
+}
+""")
+        val l = c.includedPaths.map { it.listFile }
+        assertEquals(ListFile(false, "/etc/bareos/liste.txt"), l[0])
+        assertEquals(ListFile(true, "/etc/client-liste.txt"), l[1])
+        assertEquals(ListFile(false, "echo /etc", program = true), l[2])
+        assertNull(l[3])
+    }
 }

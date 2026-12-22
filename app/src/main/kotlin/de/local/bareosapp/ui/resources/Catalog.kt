@@ -69,8 +69,11 @@ fun FilesetsScreen(onBack: () -> Unit) {
     val name = open
     if (name != null) {
         androidx.activity.compose.BackHandler { open = null }
-        val config = holder("fileset-$name") { AppGraph.resources().filesetConfig(name) }
-        ResourceScreen("FileSet $name", config, { open = null }) { FilesetView(it) }
+        var catalog by remember(name) { mutableStateOf(false) }
+        if (catalog) FilesetCatalogScreen(name, { catalog = false }) else {
+            val config = holder("fileset-$name") { AppGraph.resources().filesetConfig(name) }
+            ResourceScreen("FileSet $name", config, { open = null }) { FilesetView(it) { catalog = true } }
+        }
     } else ResourceScreen("FileSets", names, onBack) { list ->
         TextList {
             items(list.size) { i -> Item(list[i], "Include- und Exclude-Pfade anzeigen", onClick = { open = list[i] }) }
@@ -80,7 +83,7 @@ fun FilesetsScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun FilesetView(c: FilesetConfig) {
+private fun FilesetView(c: FilesetConfig, onCatalog: () -> Unit) {
     var raw by remember { mutableStateOf(false) }
     TextList {
         c.description?.takeIf { it.isNotBlank() }?.let { item { Text(it, Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall) } }
@@ -90,9 +93,17 @@ private fun FilesetView(c: FilesetConfig) {
             if (c.includes.size > 1) item { Text("Include-Block ${n + 1}", Modifier.padding(12.dp, 6.dp), style = MaterialTheme.typography.labelMedium) }
             items(block.entries.size) { i ->
                 val e = block.entries[i]
+                val list = e.listFile
                 ListItem(
-                    headlineContent = { Text(e.value, fontFamily = FontFamily.Monospace, fontSize = 13.sp) },
-                    supportingContent = if (e.kind == "File") null else ({ Text(e.kind) }),
+                    headlineContent = { Text(list?.path ?: e.value, fontFamily = FontFamily.Monospace, fontSize = 13.sp) },
+                    supportingContent = when {
+                        list != null -> ({ Text(
+                            (if (list.program) "Programm, dessen Ausgabe die Pfade liefert" else "Liste mit Pfaden") +
+                                ", ausgeführt/gelesen auf dem ${if (list.onClient) "Client" else "Director-Server"}. Den Inhalt kann die App nicht lesen.",
+                        ) })
+                        e.kind == "File" -> null
+                        else -> ({ Text(e.kind) })
+                    },
                 )
                 HorizontalDivider()
             }
@@ -102,6 +113,9 @@ private fun FilesetView(c: FilesetConfig) {
                     Modifier.padding(12.dp, 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+        if (c.includedPaths.any { it.listFile != null }) item {
+            OutlinedButton(onCatalog, Modifier.padding(horizontal = 12.dp)) { Text("Zuletzt gesichert (Katalog)") }
         }
         item { Text("Wird nicht gesichert (${c.excludedPaths.size})", Modifier.padding(12.dp, 12.dp, 12.dp, 4.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) }
         if (c.excludedPaths.isEmpty()) item { Text("Keine Exclude-Liste. Ausnahmen können aber in den Optionen stehen (Exclude = yes, Wildcards).", Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall) }

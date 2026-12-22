@@ -13,8 +13,8 @@ android {
         applicationId = "de.local.bareosapp"
         minSdk = 35
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.3.0"
+        versionCode = 7
+        versionName = "1.3.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
