@@ -5,6 +5,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.sp
+import de.local.bareos.core.api.FilesetConfig
 import de.local.bareos.core.api.Volume
 import de.local.bareosapp.data.AppGraph
 import de.local.bareosapp.ui.*
@@ -60,15 +64,49 @@ fun VolumeScreen(name: String, onBack: () -> Unit, onJob: (Long) -> Unit) {
 
 @Composable
 fun FilesetsScreen(onBack: () -> Unit) {
-    var open by remember { mutableStateOf<Long?>(null) }
-    val h = holder("filesets") { AppGraph.resources().filesets() }
-    ResourceScreen("FileSets", h, onBack) { list ->
-        val chosen = list.firstOrNull { it.id == open }
-        if (chosen != null) {
-            androidx.activity.compose.BackHandler { open = null }
-            MonoText("${chosen.name} (${chosen.created})\n\n${chosen.text}")
-        } else TextList {
-            items(list.size) { i -> Item(list[i].name, "Stand ${list[i].created}", onClick = { open = list[i].id }) }
+    var open by remember { mutableStateOf<String?>(null) }
+    val names = holder("filesetnames") { AppGraph.resources().filesetNames() }
+    val name = open
+    if (name != null) {
+        androidx.activity.compose.BackHandler { open = null }
+        val config = holder("fileset-$name") { AppGraph.resources().filesetConfig(name) }
+        ResourceScreen("FileSet $name", config, { open = null }) { FilesetView(it) }
+    } else ResourceScreen("FileSets", names, onBack) { list ->
+        TextList {
+            items(list.size) { i -> Item(list[i], "Include- und Exclude-Pfade anzeigen", onClick = { open = list[i] }) }
+            if (list.isEmpty()) item { Text("Keine FileSets sichtbar.", Modifier.padding(16.dp)) }
         }
+    }
+}
+
+@Composable
+private fun FilesetView(c: FilesetConfig) {
+    var raw by remember { mutableStateOf(false) }
+    TextList {
+        c.description?.takeIf { it.isNotBlank() }?.let { item { Text(it, Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall) } }
+        item { Text("Wird gesichert (${c.includedPaths.size})", Modifier.padding(12.dp, 8.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) }
+        if (c.includedPaths.isEmpty()) item { Text("Keine Include-Einträge.", Modifier.padding(horizontal = 12.dp)) }
+        c.includes.forEachIndexed { n, block ->
+            if (c.includes.size > 1) item { Text("Include-Block ${n + 1}", Modifier.padding(12.dp, 6.dp), style = MaterialTheme.typography.labelMedium) }
+            items(block.entries.size) { i ->
+                val e = block.entries[i]
+                ListItem(
+                    headlineContent = { Text(e.value, fontFamily = FontFamily.Monospace, fontSize = 13.sp) },
+                    supportingContent = if (e.kind == "File") null else ({ Text(e.kind) }),
+                )
+                HorizontalDivider()
+            }
+            if (block.options.isNotEmpty()) item {
+                Text(
+                    "Optionen: " + block.options.joinToString(" | ") { it.settings.joinToString(", ") },
+                    Modifier.padding(12.dp, 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        item { Text("Wird nicht gesichert (${c.excludedPaths.size})", Modifier.padding(12.dp, 12.dp, 12.dp, 4.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) }
+        if (c.excludedPaths.isEmpty()) item { Text("Keine Exclude-Liste. Ausnahmen können aber in den Optionen stehen (Exclude = yes, Wildcards).", Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall) }
+        items(c.excludedPaths.size) { i -> ListItem(headlineContent = { Text(c.excludedPaths[i].value, fontFamily = FontFamily.Monospace, fontSize = 13.sp) }); HorizontalDivider() }
+        item { TextButton({ raw = !raw }) { Text(if (raw) "Originaltext ausblenden" else "Originaltext anzeigen") } }
+        if (raw) item { SelectionContainer { Text(c.raw, Modifier.padding(12.dp), fontFamily = FontFamily.Monospace, fontSize = 10.sp, lineHeight = 13.sp) } }
     }
 }

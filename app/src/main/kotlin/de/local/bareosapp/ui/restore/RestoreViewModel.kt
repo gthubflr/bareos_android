@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import de.local.bareos.core.api.*
 import de.local.bareosapp.data.AppGraph
 import de.local.bareosapp.ui.*
+import de.local.bareosapp.ui.search.FileSearcher
 import kotlinx.coroutines.Job as CoroutineJob
 
 /** Ausgewaehlte Dateien (Schluessel "pathId/Name" -> FileId der gewaehlten Version) und Ordner. */
@@ -63,6 +64,45 @@ class RestoreViewModel : ViewModel() {
             storages = AppGraph.restore().storagesByJob()
         }
     }
+    val searcher = FileSearcher(viewModelScope)
+    var query by mutableStateOf("")
+    var searchActive by mutableStateOf(false)
+        private set
+    private val resolved = mutableStateMapOf<FileHit, FileDetail>()
+
+    fun runSearch() {
+        if (query.isBlank()) return
+        searchActive = true
+        searcher.clear()
+        viewModelScope.launchSafe({ error = it.userMessage() }) {
+            if (jobIds.isEmpty()) jobIds = AppGraph.restore().jobIds(backup!!.id)
+            searcher.start(jobIds.split(',').mapNotNull { it.toLongOrNull() }.sortedDescending(), query)
+        }
+    }
+
+    fun closeSearch() {
+        searcher.clear(); searchActive = false; query = ""
+    }
+
+    fun detailOf(hit: FileHit) = resolved[hit]
+    fun hitChecked(hit: FileHit) = resolved[hit]?.let { selection.fileId("${it.pathId}/${hit.name}") == it.fileId } == true
+
+    /** Treffer an-/abwaehlen. Beim ersten Mal holt die App FileId und Pfad aus dem Katalog. */
+    fun toggleHit(hit: FileHit) {
+        val known = resolved[hit]
+        if (known != null) { applyHit(hit, known); return }
+        viewModelScope.launchSafe({ error = it.userMessage() }) {
+            val d = AppGraph.files().detail(hit) ?: throw de.local.bareos.core.session.BareosError.CommandFailed("Datei im Katalog nicht gefunden")
+            resolved[hit] = d
+            applyHit(hit, d)
+        }
+    }
+
+    private fun applyHit(hit: FileHit, d: FileDetail) {
+        val key = "${d.pathId}/${hit.name}"
+        selection = if (hitChecked(hit)) selection.toggleFile(key, d.fileId) else selection.chooseVersion(key, d.fileId)
+    }
+
     var path by mutableStateOf(listOf(Folder(null, "/")))
         private set
     var selection by mutableStateOf(Selection())
@@ -115,6 +155,8 @@ class RestoreViewModel : ViewModel() {
         backup = job
         jobIds = ""
         selection = Selection()
+        resolved.clear()
+        closeSearch()
         path = listOf(Folder(null, "/"))
         step = Step.FILES
         listing.reload()
@@ -157,6 +199,7 @@ class RestoreViewModel : ViewModel() {
     fun back(): Boolean {
         error = null
         when {
+            step == Step.FILES && searchActive -> closeSearch()
             step == Step.FILES && path.size > 1 -> { path = path.dropLast(1); listing.reload() }
             step == Step.FILES -> step = Step.BACKUP
             step == Step.TARGET -> step = Step.FILES

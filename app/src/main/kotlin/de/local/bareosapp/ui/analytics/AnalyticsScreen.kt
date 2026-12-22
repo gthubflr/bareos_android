@@ -26,7 +26,7 @@ import de.local.bareosapp.ui.resources.ResourceScreen
 import de.local.bareosapp.ui.resources.holder
 
 private val PALETTE = listOf(
-    Color(0xFF0F5C8E), Color(0xFF2E7D32), Color(0xFF8E4B0F), Color(0xFF6A3D9A),
+    Color(0xFF7B1FA2), Color(0xFF2E7D32), Color(0xFF8E4B0F), Color(0xFF0F5C8E),
     Color(0xFFB03060), Color(0xFF00796B), Color(0xFF5D6D1E), Color(0xFF455A64),
 )
 

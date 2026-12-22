@@ -3,6 +3,7 @@ package de.local.bareosapp.data
 import android.app.Application
 import android.net.ConnectivityManager
 import android.net.Network
+import de.local.bareos.core.api.FilesApi
 import de.local.bareos.core.api.JobsApi
 import de.local.bareos.core.api.ResourcesApi
 import de.local.bareos.core.api.RestoreApi
@@ -52,4 +53,5 @@ object AppGraph {
     fun jobs() = JobsApi(session())
     fun restore() = RestoreApi(session())
     fun resources() = ResourcesApi(session())
+    fun files() = FilesApi(session())
 }

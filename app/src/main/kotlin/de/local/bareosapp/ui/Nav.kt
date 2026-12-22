@@ -30,6 +30,8 @@ import de.local.bareosapp.ui.more.MoreEntry
 import de.local.bareosapp.ui.more.MoreScreen
 import de.local.bareosapp.ui.restore.RestoreScreen
 import de.local.bareosapp.ui.run.RunScreen
+import de.local.bareosapp.ui.search.FileSearchScreen
+import de.local.bareosapp.ui.search.JobFilesScreen
 import de.local.bareosapp.ui.setup.SetupScreen
 
 private val TABS = listOf(
@@ -40,6 +42,7 @@ private val TABS = listOf(
 )
 
 private val MORE = listOf(
+    MoreEntry("filesearch", "Dateisuche", "Welche Datei wurde wann, auf welchem Client gesichert"),
     MoreEntry("analytics", "Analyse", "Diagramme zu Jobs und Datenmengen"),
     MoreEntry("clients", "Clients", "Status, aktivieren und deaktivieren"),
     MoreEntry("schedules", "Zeitpläne", "Läufe, aktivieren und deaktivieren"),
@@ -121,7 +124,11 @@ private fun MainNav(onSettingsSaved: () -> Unit) {
                     JobsScreen(onJob = { nav.navigate("job/$it") }, onRun = { nav.navigate("run") }, initialStatus = initial)
                 }
                 composable("job/{id}") { entry ->
-                    JobDetailScreen(entry.arguments?.getString("id")?.toLongOrNull() ?: 0, { nav.popBackStack() })
+                    val jobId = entry.arguments?.getString("id")?.toLongOrNull() ?: 0
+                    JobDetailScreen(jobId, { nav.popBackStack() }, { nav.navigate("jobfiles/$it") })
+                }
+                composable("jobfiles/{id}") { entry ->
+                    JobFilesScreen(entry.arguments?.getString("id")?.toLongOrNull() ?: 0, onBack = { nav.popBackStack() })
                 }
                 composable("run") { RunScreen({ nav.popBackStack() }) }
                 composable("restore") { RestoreScreen() }
@@ -129,6 +136,7 @@ private fun MainNav(onSettingsSaved: () -> Unit) {
                 val back: () -> Unit = { nav.popBackStack() }
                 fun go(prefix: String, name: String) = nav.navigate("$prefix/${Uri.encode(name)}")
                 fun NavBackStackEntry.name() = arguments?.getString("name").orEmpty()
+                composable("filesearch") { FileSearchScreen(back, onJob = { nav.navigate("job/$it") }) }
                 composable("analytics") { AnalyticsScreen(back) }
                 composable("clients") { ClientsScreen(back) { go("client", it) } }
                 composable("client/{name}") { e ->

@@ -70,6 +70,11 @@ class ResourcesApi(private val session: DirectorSession) {
         session.mutateJson("${if (enabled) "enable" else "disable"} ${kind.keyword}=${quote(name)} yes")
     }
 
+    /** Aktuelle Konfiguration: Include-/Exclude-Pfade eines FileSets. */
+    suspend fun filesetConfig(name: String): FilesetConfig = parseFileset(session.text("show fileset=${quote(name)}"))
+
+    suspend fun filesetNames(): List<String> = session.query(".filesets").names("filesets")
+
     suspend fun filesets(): List<Fileset> = session.query("list filesets").list("filesets")
         .map { Fileset(it.long("filesetid"), it.text("fileset"), it.text("createtime"), it.text("filesettext").trim()) }
         .sortedWith(compareBy<Fileset> { it.name }.thenByDescending { it.id })

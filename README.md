@@ -12,12 +12,25 @@ Die App spricht direkt das Console-Protokoll des Directors (Port 9101), wie `bco
 | Bereich | Inhalt |
 |---|---|
 | Übersicht | laufende Jobs (aktualisiert sich selbst), Ergebnisse der letzten 24 Stunden, Gesamtzahlen, letzter Stand je Job |
-| Jobs | Liste mit Filtern (Status, Job, Client, Zeitraum), Details, Joblog mit Textsuche und hervorgehobenen Fehlern |
+| Jobs | Liste mit Filtern (Status, Job, Client, Zeitraum), Details, Joblog mit Textsuche und hervorgehobenen Fehlern, Button „Dateien“: alle Dateien, die ein Job gesichert hat, mit Filter |
 | Aktionen | Job starten (Client, Level, FileSet, Pool, Storage, Priorität, Zeitpunkt), abbrechen, erneut ausführen |
-| Restore | Client, Backup-Stand mit Suchmaske (JobId, Level, Zeitraum, Storage), Dateibaum mit Mehrfachauswahl, Dateiversionen, Ziel-Client, Restore-Job, Zielpfad, Ersetzen-Regel, Plugin-Optionen |
-| Weiteres | Clients, Zeitpläne, Job-Definitionen (aktivieren/deaktivieren), Storages inkl. Autochanger, Pools, Volumes, FileSets, Director-Status und -Meldungen, freie Konsole, Analyse mit Diagrammen |
+| Restore | Client, Backup-Stand mit Suchmaske (JobId, Level, Zeitraum, Storage), Dateibaum mit Mehrfachauswahl, Dateisuche mit Platzhaltern (auswählbare Treffer), Dateiversionen, Ziel-Client, Restore-Job, Zielpfad, Ersetzen-Regel, Plugin-Optionen |
+| Weiteres | Clients, Zeitpläne, Job-Definitionen (aktivieren/deaktivieren), Storages inkl. Autochanger, Pools, Volumes, FileSets (mit Include- und Exclude-Pfaden), Dateisuche über Jobs hinweg, Director-Status und -Meldungen, freie Konsole, Analyse mit Diagrammen |
 
 Alle verändernden Aktionen fragen vorher nach. Oberfläche auf Deutsch, helles und dunkles Design.
+
+## Dateisuche
+
+Gesucht wird mit `*` und `?` ohne Beachtung der Groß-/Kleinschreibung. Ohne Platzhalter gilt „enthält“.
+Steht ein `/` im Muster, wird der ganze Pfad geprüft, sonst nur der Dateiname.
+
+- **Im Restore:** Suchfeld über dem Dateibaum. Treffer lassen sich ankreuzen und wie Dateien aus dem Baum wiederherstellen.
+- **Dateisuche** (unter „Mehr“): eingrenzbar auf Client, Zeitraum und Level. Jeder Treffer zeigt Pfad, Job, Client,
+  Backup-Zeitpunkt, Level, Größe und Änderungsdatum.
+
+Der Director hat keine Suche über alle Jobs. Die App fragt deshalb je Job `list files` ab und filtert selbst; dabei werden
+höchstens so viele Jobs durchsucht, wie in der Maske eingestellt (neueste zuerst). Jobs mit sehr vielen Dateien
+(Antwort über 64 MB, grob einige Hunderttausend Dateien) können nicht durchsucht werden und werden gemeldet.
 
 ## Voraussetzungen
 
@@ -60,6 +73,7 @@ verweist auf die Jobliste. Ein Netzwechsel beendet laufende Befehle sofort.
 - Aktivieren/Deaktivieren gilt, wie in `bconsole`, nur bis zum Neuladen der Director-Konfiguration.
 - Die Jobliste lädt alle Treffer des Zeitraums auf einmal (Bareos 23 kennt dafür kein Paging); bei sehr
   langer Historie dauert das.
+- Die Dateisuche findet nur Dateien, die ein Job selbst gesichert hat; bei Inkrementen also nur die geänderten.
 - Der Storage-Filter im Restore blendet Backups ohne eigene Daten aus (sie liegen auf keinem Volume).
 - Meldungen des Directors bleiben englisch. Keine App-Sperre, kein Screenshot-Schutz.
 - Autochanger-Befehle wurden nur auf ihren Befehlstext geprüft, nicht an echter Hardware.

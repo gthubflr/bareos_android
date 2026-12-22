@@ -58,7 +58,7 @@ class JobDetailViewModel : ViewModel() {
 }
 
 @Composable
-fun JobDetailScreen(id: Long, onBack: () -> Unit, vm: JobDetailViewModel = viewModel()) {
+fun JobDetailScreen(id: Long, onBack: () -> Unit, onFiles: (Long) -> Unit = {}, vm: JobDetailViewModel = viewModel()) {
     vm.id = id
     var search by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf<String?>(null) }
@@ -95,6 +95,7 @@ fun JobDetailScreen(id: Long, onBack: () -> Unit, vm: JobDetailViewModel = viewM
                         Row(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
                             if (active) Button({ confirm = "cancel" }, colors = ButtonDefaults.buttonColors(containerColor = StatusColors.failed)) { Text("Abbrechen") }
                             else OutlinedButton({ confirm = "rerun" }) { Text("Erneut ausführen") }
+                            if (job.type == "B" && job.files > 0) OutlinedButton({ onFiles(id) }) { Text("Dateien") }
                         }
                         OutlinedTextField(
                             search,

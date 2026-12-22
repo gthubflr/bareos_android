@@ -5,7 +5,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material3.*
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,6 +23,7 @@ import de.local.bareos.core.api.RestoreTargets
 import de.local.bareos.core.api.filterBackups
 import de.local.bareos.core.api.validPluginOptions
 import de.local.bareosapp.ui.*
+import de.local.bareosapp.ui.search.HIT_CAP
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -99,12 +106,20 @@ private fun Row1(title: String, subtitle: String?, onClick: () -> Unit) {
 
 @Composable
 private fun ColumnScope.Files(vm: RestoreViewModel) {
-    Text(
+    OutlinedTextField(
+        vm.query, { vm.query = it; if (it.isEmpty()) vm.closeSearch() },
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp), singleLine = true,
+        label = { Text("Datei suchen (z. B. *.docx)") },
+        trailingIcon = { if (vm.query.isNotEmpty()) IconButton(vm::closeSearch) { Icon(Icons.Default.Clear, "Suche beenden") } },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { vm.runSearch() }),
+    )
+    if (vm.searchActive) SearchHits(vm) else Text(
         vm.path.drop(1).joinToString("") { it.name }.ifEmpty { "(Wurzel)" },
         Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall,
     )
     Box(Modifier.weight(1f)) {
-        LoadView(vm.listing) { l ->
+        if (vm.searchActive) SearchResults(vm) else LoadView(vm.listing) { l ->
             TextList {
                 items(l.dirs.size) { i ->
                     val d = l.dirs[i]
@@ -133,6 +148,46 @@ private fun ColumnScope.Files(vm: RestoreViewModel) {
             Text(vm.selection.summary, Modifier.weight(1f))
             Button(vm::toTarget, enabled = !vm.selection.isEmpty) { Text("Weiter") }
         }
+    }
+}
+
+/** Statuszeile der Suche; die Treffer selbst stehen im Bereich darunter. */
+@Composable
+private fun SearchHits(vm: RestoreViewModel) {
+    val s = vm.searcher
+    Column(Modifier.padding(horizontal = 12.dp)) {
+        Text(
+            "${s.hits.size} Treffer · ${s.done} von ${s.total} Jobs des Standes" + if (s.running) " …" else "",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        if (s.running) LinearProgressIndicator({ if (s.total == 0) 0f else s.done / s.total.toFloat() }, Modifier.fillMaxWidth())
+        if (s.capped) Text("Nur die ersten $HIT_CAP Treffer. Bitte genauer suchen.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        s.problems.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+    }
+}
+
+@Composable
+private fun SearchResults(vm: RestoreViewModel) {
+    val s = vm.searcher
+    val sorted = remember(s.hits) { s.hits.sortedWith(compareBy({ it.path }, { -it.jobId })) }
+    TextList {
+        items(sorted.size) { i ->
+            val h = sorted[i]
+            val d = vm.detailOf(h)
+            Row(Modifier.fillMaxWidth().clickable { vm.toggleHit(h) }.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(vm.hitChecked(h), { vm.toggleHit(h) })
+                Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                    Text(h.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(h.dir, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "Job #${h.jobId}" + (d?.let { " · ${formatBytes(it.size)} · ${date(it.mtime)}" } ?: ""),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            HorizontalDivider()
+        }
+        if (!s.running && s.finished && sorted.isEmpty()) item { Text("Keine Datei gefunden.", Modifier.padding(16.dp)) }
     }
 }
 
